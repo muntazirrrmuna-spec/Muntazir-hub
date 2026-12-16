@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- Basic page settings: text encoding and phone-friendly screen size -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Study Notes & Revision Hub</title>
+
+<!-- PWA: link to the manifest file (it tells Android the app name, icons and colors) -->
+<link rel="manifest" href="manifest.json">
+<!-- Color of the phone's top status bar when the app is open -->
+<meta name="theme-color" content="#4f46e5">
+<!-- Icon used on iPhones / for the browser tab -->
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+
+<style>
+/* ===== CSS: colors and design (change the look from here) ===== */
+:root {
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --primary: #4f46e5;
+  --primary-dark: #3730a3;
+  --green: #16a34a;
+  --red: #dc2626;
+  --border: #e5e7eb;
+  --nav-h: 64px;               /* height of the bottom navigation bar */
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  /* leave space at the bottom so the nav bar never hides content */
+  padding-bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom));
+}
+
+/* Top header */
+header {
+  background: var(--primary);
+  color: #fff;
+  padding: 14px 18px;
+  position: sticky; top: 0; z-index: 5;
+}
+header h1 { margin: 0; font-size: 1.2rem; }
+header p { margin: 2px 0 0; font-size: 0.8rem; opacity: 0.9; }
+
+/* Page area: each "screen" (Notes / Add / Quiz & Targets) lives inside .screen */
+.screen { padding: 14px 16px; max-width: 760px; margin: 0 auto; }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+.panel h2 { margin: 0 0 10px; font-size: 1.05rem; }
+
+/* Subject filter buttons (scroll sideways on small phones) */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-btn {
+  border: 1px solid var(--primary); background: #fff; color: var(--primary);
+  padding: 6px 14px; border-radius: 20px; cursor: pointer; font-size: 0.85rem;
+}
+.filter-btn.active { background: var(--primary); color: #fff; }
+
+/* Form fields */
+label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+input[type="text"], select, textarea {
+  width: 100%; padding: 10px; border: 1px solid var(--border);
+  border-radius: 8px; font-size: 1rem; font-family: inherit;
+}
+textarea { min-height: 110px; resize: vertical; }
+.btn {
+  background: var(--primary); color: #fff; border: none;
+  padding: 10px 18px; border-radius: 8px; cursor: pointer;
+  font-size: 1rem; margin-top: 12px;
+}
+.btn:active { background: var(--primary-dark); }
+.btn.secondary { background: #6b7280; }
+.btn.danger { background: var(--red); padding: 5px 12px; font-size: 0.8rem; margin-top: 0; }
+
+/* Note cards */
+.notes-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 560px) { .notes-grid { grid-template-columns: 1fr 1fr; } }
+.note-card {
+  background: #fff; border: 1px solid var(--border);
+  border-left: 5px solid var(--primary); border-radius: 10px; padding: 12px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.note-card h3 { margin: 0; font-size: 1rem; }
+.note-card p { margin: 0; font-size: 0.92rem; white-space: pre-wrap; flex: 1; }
+.badge {
+  align-self: flex-start; background: #e0e7ff; color: var(--primary-dark);
+  font-size: 0.72rem; padding: 2px 10px; border-radius: 12px;
+}
+.empty { color: var(--muted); font-style: italic; }
+
+/* Quiz (flashcards) */
+.flashcard {
+  background: #eef2ff; border: 2px dashed var(--primary); border-radius: 12px;
+  padding: 22px 14px; text-align: center; min-height: 140px;
+  display: flex; flex-direction: column; justify-content: center; gap: 10px;
+}
+.flashcard .q { font-size: 1.15rem; font-weight: 600; }
+.flashcard .a { font-size: 1.02rem; color: var(--green); white-space: pre-wrap; }
+.quiz-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.quiz-count { color: var(--muted); font-size: 0.85rem; margin-bottom: 8px; }
+
+/* Today's study targets list */
+.todo-add { display: flex; gap: 6px; }
+.todo-add .btn { margin-top: 0; padding: 8px 14px; }
+ul.todo { list-style: none; padding: 0; margin: 12px 0 0; }
+ul.todo li {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 4px; border-bottom: 1px solid var(--border);
+}
+ul.todo li span { flex: 1; }
+ul.todo li.done span { text-decoration: line-through; color: var(--muted); }
+ul.todo input[type="checkbox"] { width: 20px; height: 20px; }
+.x-btn { background: none; border: none; color: var(--red); cursor: pointer; font-size: 1.2rem; }
+
+/* ===== Bottom navigation bar (like a real mobile app) ===== */
+nav.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #fff; border-top: 1px solid var(--border);
+  display: flex;
+}
+.nav-btn {
+  flex: 1; border: none; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; color: var(--muted); font-size: 0.72rem; font-family: inherit;
+}
+.nav-btn .ico { font-size: 1.4rem; line-height: 1; }
+.nav-btn.active { color: var(--primary); font-weight: 700; }
+
+.hidden { display: none; }
+</style>
+</head>
+
+<body>
+
+<!-- ===== Header: app name ===== -->
+<header>
+  <h1>📚 Study Notes & Revision Hub</h1>
+  <p>Muntazir Nazir &bull; works offline</p>
+</header>
+
+<!-- ============ SCREEN 1: NOTES (read your notes) ============ -->
+<section class="screen" id="screen-notes">
+
+  <!-- Subject filter buttons: JavaScript creates these automatically -->
+  <div class="panel">
+    <h2>Choose a Subject</h2>
+    <div class="filters" id="filters"></div>
+  </div>
+
+  <!-- Saved notes appear here as cards -->
+  <div class="notes-grid" id="notesGrid"></div>
+</section>
+
+<!-- ============ SCREEN 2: ADD + (create a new note) ============ -->
+<section class="screen hidden" id="screen-add">
+  <div class="panel">
+    <h2>➕ Add Note</h2>
+
+    <label for="noteSubject">Subject</label>
+    <select id="noteSubject"></select>
+
+    <label for="noteTitle">Title (topic name)</label>
+    <input type="text" id="noteTitle" placeholder="e.g. Photosynthesis">
+
+    <label for="noteBody">Short Note / Definition</label>
+    <textarea id="noteBody" placeholder="Write your short note or definition here..."></textarea>
+
+    <button class="btn" onclick="saveNote()">Save Note</button>
+  </div>
+</section>
+
+<!-- ============ SCREEN 3: QUIZ & TARGETS ============ -->
+<section class="screen hidden" id="screen-quiz">
+
+  <!-- Flashcard quiz -->
+  <div class="panel">
+    <h2>🧠 Quick Flashcard Quiz</h2>
+
+    <label for="quizSubject">Quiz subject</label>
+    <select id="quizSubject" onchange="startQuiz()"></select>
+
+    <div style="height:12px"></div>
+    <div class="quiz-count" id="quizCount"></div>
+
+    <!-- Flashcard: question first, then answer -->
+    <div class="flashcard">
+      <div class="q" id="quizQ"></div>
+      <div class="a hidden" id="quizA"></div>
+    </div>
+
+    <div class="quiz-actions">
+      <button class="btn" onclick="showAnswer()">Show Answer</button>
+      <button class="btn secondary" onclick="nextQuestion()">Next Question ➜</button>
+    </div>
+  </div>
+
+  <!-- Today's study targets -->
+  <div class="panel">
+    <h2>🎯 Today's Study Targets</h2>
+    <div class="todo-add">
+      <input type="text" id="todoInput" placeholder="Write today's goal..."
+             onkeydown="if(event.key==='Enter') addTodo()">
+      <button class="btn" onclick="addTodo()">Add</button>
+    </div>
+    <ul class="todo" id="todoList"></ul>
+  </div>
+</section>
+
+<!-- ===== Bottom navigation bar with 3 tabs ===== -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="nav-notes" onclick="showScreen('notes')">
+    <span class="ico">📝</span><span>Notes</span>
+  </button>
+  <button class="nav-btn" id="nav-add" onclick="showScreen('add')">
+    <span class="ico">➕</span><span>Add +</span>
+  </button>
+  <button class="nav-btn" id="nav-quiz" onclick="showScreen('quiz')">
+    <span class="ico">🧠</span><span>Quiz &amp; Targets</span>
+  </button>
+</nav>
+
+<script>
+/* =====================================================
+   JAVASCRIPT: all the work of the app happens here
+   ===================================================== */
+
+/* ---------- 1. Basic data ---------- */
+
+// List of all subjects (used for filter buttons and dropdowns)
+const SUBJECTS = ["Political Science", "Education", "English", "Information Technology", "Environmental Science"];
+
+// The "keys" used to save data in the phone's localStorage
+const KEY_NOTES = "study_notes_v3";
+const KEY_TODOS = "study_todos_v3";
+
+// Starter sample notes: shown the first time the app opens
+const SAMPLE_NOTES = [
+  { id: 1, subject: "Political Science", title: "Sovereignty",
+    body: "Sovereignty means the supreme and final authority of a state. Within its territory, the state is not subject to any outside power." },
+  { id: 2, subject: "Political Science", title: "Fundamental Rights",
+    body: "Basic rights guaranteed to citizens by the Constitution, such as the Right to Equality and the Right to Freedom. Citizens can approach the courts to protect them." },
+  { id: 3, subject: "Education", title: "Constructivism",
+    body: "According to this theory, a child builds knowledge on their own through experience. The teacher acts as a guide (facilitator)." },
+  { id: 4, subject: "Education", title: "Formative Assessment",
+    body: "Assessment done during the learning process so that gaps can be fixed in time. Examples: class tests, oral questions." },
+  { id: 5, subject: "English", title: "Noun",
+    body: "A noun is a word that names a person, place, thing, or idea. Example: teacher, Delhi, book, honesty." },
+  { id: 6, subject: "English", title: "Synonym",
+    body: "A word that has the same or nearly the same meaning as another word. Example: big = large, happy = glad." },
+  { id: 7, subject: "Information Technology", title: "RAM",
+    body: "RAM (Random Access Memory) is the temporary memory of a computer. Its data is lost when the power is switched off. It helps programs run faster." },
+  { id: 8, subject: "Information Technology", title: "Operating System",
+    body: "Software that acts as a bridge between the hardware and the user. Examples: Windows, Linux, Android." },
+  { id: 9, subject: "Environmental Science", title: "Ecosystem",
+    body: "A system formed by all living (biotic) and non-living (abiotic) components of an area interacting together. Examples: a pond, a forest." },
+  { id: 10, subject: "Environmental Science", title: "Greenhouse Effect",
+    body: "Some gases in Earth's atmosphere (like CO2 and methane) trap heat and keep the planet warm. An increase in these gases causes global warming." }
+];
+
+// Starter sample quiz questions: 2 for every subject
+const SAMPLE_QUESTIONS = [
+  { subject: "Political Science", q: "When did the Constitution of India come into effect?", a: "26 January 1950" },
+  { subject: "Political Science", q: "What is the simple meaning of Democracy?", a: "Government of the people, by the people, for the people." },
+  { subject: "Education", q: "What is Bloom's Taxonomy related to?", a: "Levels of learning objectives, such as remembering, understanding, applying and analysing." },
+  { subject: "Education", q: "What is the main difference between Curriculum and Syllabus?", a: "Curriculum is the broad plan of the whole course; Syllabus is the subject-wise detail of it." },
+  { subject: "English", q: "What is the antonym of 'Honest'?", a: "Dishonest" },
+  { subject: "English", q: "What is the past tense of 'go'?", a: "Went" },
+  { subject: "Information Technology", q: "What is the full form of CPU?", a: "Central Processing Unit" },
+  { subject: "Information Technology", q: "How many bits are in 1 Byte?", a: "8 bits" },
+  { subject: "Environmental Science", q: "What does the ozone layer protect us from?", a: "Harmful ultraviolet (UV) rays from the Sun." },
+  { subject: "Environmental Science", q: "What is biodegradable waste?", a: "Waste that naturally decays and mixes into the soil, like fruit and vegetable peels." }
+];
+
+// Starter sample targets
+const SAMPLE_TODOS = [
+  { id: 1, text: "Read one chapter of Political Science", done: false },
+  { id: 2, text: "Learn 10 new English words", done: false }
+];
+
+/* ---------- 2. Reading and writing localStorage ---------- */
+
+// Get data from localStorage; if nothing is saved, return the sample data
+function loadData(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;      // first time the app is opened
+    return JSON.parse(raw);
+  } catch (e) {
+    return fallback;                          // if something goes wrong, show samples
+  }
+}
+
+// Save data to localStorage (stored as text)
+function saveData(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* stay quiet if storage is blocked */ }
+}
+
+// Keep the data in the app's memory
+let notes = loadData(KEY_NOTES, SAMPLE_NOTES);
+let todos = loadData(KEY_TODOS, SAMPLE_TODOS);
+let currentFilter = "All";   // which filter is currently selected
+
+/* ---------- 3. Small safety helper ---------- */
+// Makes user-typed text safe so characters like <, > cannot break the page
+function esc(text) {
+  const d = document.createElement("div");
+  d.textContent = text;
+  return d.innerHTML;
+}
+
+/* ---------- 4. Bottom navigation: switch between the 3 screens ---------- */
+function showScreen(name) {
+  ["notes", "add", "quiz"].forEach(function (s) {
+    document.getElementById("screen-" + s).classList.toggle("hidden", s !== name);
+    document.getElementById("nav-" + s).classList.toggle("active", s === name);
+  });
+  if (name === "quiz") startQuiz();   // start a fresh quiz when the Quiz screen opens
+  window.scrollTo(0, 0);
+}
+
+/* ---------- 5. Building subject filter buttons and dropdowns ---------- */
+function renderFilters() {
+  const box = document.getElementById("filters");
+  box.innerHTML = "";
+  ["All", ...SUBJECTS].forEach(function (s) {
+    const b = document.createElement("button");
+    b.className = "filter-btn" + (s === currentFilter ? " active" : "");
+    b.textContent = s;
+    b.onclick = function () { currentFilter = s; renderFilters(); renderNotes(); };
+    box.appendChild(b);
+  });
+}
+
+// Fill the subject dropdowns in the Add form and the quiz
+function fillSelects() {
+  document.getElementById("noteSubject").innerHTML =
+    SUBJECTS.map(s => "<option>" + s + "</option>").join("");
+  document.getElementById("quizSubject").innerHTML =
+    ["All", ...SUBJECTS].map(s => "<option>" + s + "</option>").join("");
+}
+
+/* ---------- 6. Showing, saving and deleting notes ---------- */
+
+// Draw the notes as cards on screen (based on the selected filter)
+function renderNotes() {
+  const grid = document.getElementById("notesGrid");
+  const list = notes.filter(n => currentFilter === "All" || n.subject === currentFilter);
+
+  if (list.length === 0) {
+    grid.innerHTML = '<p class="empty">No notes in this subject yet. Tap "Add +" to create one.</p>';
+    return;
+  }
+  grid.innerHTML = list.map(function (n) {
+    return '<div class="note-card">' +
+      '<span class="badge">' + esc(n.subject) + '</span>' +
+      '<h3>' + esc(n.title) + '</h3>' +
+      '<p>' + esc(n.body) + '</p>' +
+      '<div><button class="btn danger" onclick="deleteNote(' + n.id + ')">Delete</button></div>' +
+    '</div>';
+  }).join("");
+}
+
+// Add a new note when "Save Note" is tapped
+function saveNote() {
+  const subject = document.getElementById("noteSubject").value;
+  const title = document.getElementById("noteTitle").value.trim();
+  const body = document.getElementById("noteBody").value.trim();
+
+  if (!title || !body) { alert("Please write both a Title and a Note."); return; }
+
+  notes.unshift({ id: Date.now(), subject: subject, title: title, body: body });
+  saveData(KEY_NOTES, notes);                       // saved permanently on this phone
+
+  document.getElementById("noteTitle").value = "";  // clear the form
+  document.getElementById("noteBody").value = "";
+
+  currentFilter = "All";                            // make sure the new note is visible
+  renderFilters();
+  renderNotes();
+  showScreen("notes");                              // jump to the Notes screen
+}
+
+// Delete a note
+function deleteNote(id) {
+  if (!confirm("Do you want to delete this note?")) return;
+  notes = notes.filter(n => n.id !== id);
+  saveData(KEY_NOTES, notes);
+  renderNotes();
+}
+
+/* ---------- 7. Quiz (Flashcards) ---------- */
+let quizCards = [];   // all questions of the current quiz
+let quizIndex = 0;    // which question is showing now
+
+// Start the quiz: sample questions + your saved notes (Title = question, Note = answer)
+function startQuiz() {
+  const subj = document.getElementById("quizSubject").value;
+
+  const fromSamples = SAMPLE_QUESTIONS.map(x => ({ subject: x.subject, q: x.q, a: x.a }));
+  const fromNotes = notes.map(n => ({ subject: n.subject, q: "Explain this topic: " + n.title, a: n.body }));
+
+  quizCards = fromSamples.concat(fromNotes).filter(c => subj === "All" || c.subject === subj);
+
+  // Shuffle the cards so the order changes every time
+  for (let i = quizCards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = quizCards[i]; quizCards[i] = quizCards[j]; quizCards[j] = t;
+  }
+  quizIndex = 0;
+  showQuestion();
+}
+
+// Show the current question on screen (the answer stays hidden)
+function showQuestion() {
+  const qEl = document.getElementById("quizQ");
+  const aEl = document.getElementById("quizA");
+  const cEl = document.getElementById("quizCount");
+  aEl.classList.add("hidden");
+
+  if (quizCards.length === 0) {
+    qEl.textContent = "There are no questions for this subject yet. Add some notes first!";
+    cEl.textContent = "";
+    return;
+  }
+  const c = quizCards[quizIndex];
+  qEl.textContent = c.q;
+  aEl.textContent = c.a;
+  cEl.textContent = c.subject + "  •  Question " + (quizIndex + 1) + " / " + quizCards.length;
+}
+
+// Show the answer when "Show Answer" is tapped
+function showAnswer() {
+  if (quizCards.length) document.getElementById("quizA").classList.remove("hidden");
+}
+
+// Go to the next question (loops back to the first after the last)
+function nextQuestion() {
+  if (!quizCards.length) return;
+  quizIndex = (quizIndex + 1) % quizCards.length;
+  showQuestion();
+}
+
+/* ---------- 8. Today's Study Targets (To-Do List) ---------- */
+
+// Draw the list on screen
+function renderTodos() {
+  const ul = document.getElementById("todoList");
+  if (todos.length === 0) {
+    ul.innerHTML = '<li class="empty">No targets added for today.</li>';
+    return;
+  }
+  ul.innerHTML = todos.map(function (t) {
+    return '<li class="' + (t.done ? "done" : "") + '">' +
+      '<input type="checkbox" ' + (t.done ? "checked" : "") + ' onchange="toggleTodo(' + t.id + ')">' +
+      '<span>' + esc(t.text) + '</span>' +
+      '<button class="x-btn" title="Delete" onclick="deleteTodo(' + t.id + ')">✕</button>' +
+    '</li>';
+  }).join("");
+}
+
+// Add a new target
+function addTodo() {
+  const input = document.getElementById("todoInput");
+  const text = input.value.trim();
+  if (!text) return;
+  todos.push({ id: Date.now(), text: text, done: false });
+  saveData(KEY_TODOS, todos);
+  input.value = "";
+  renderTodos();
+}
+
+// Tick / untick a target
+function toggleTodo(id) {
+  todos = todos.map(t => t.id === id ? { id: t.id, text: t.text, done: !t.done } : t);
+  saveData(KEY_TODOS, todos);
+  renderTodos();
+}
+
+// Delete a target
+function deleteTodo(id) {
+  todos = todos.filter(t => t.id !== id);
+  saveData(KEY_TODOS, todos);
+  renderTodos();
+}
+
+/* ---------- 9. PWA: register the Service Worker (makes the app work offline) ---------- */
+// A service worker only runs on https:// (or localhost), not when opening the file directly.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* ignore if not supported here */ });
+  });
+}
+
+/* ---------- 10. Start everything as soon as the page opens ---------- */
+fillSelects();
+renderFilters();
+renderNotes();
+renderTodos();
+</script>
+
+</body>
+</html>
